@@ -143,7 +143,7 @@ async function loadFromCloud() {
 
 function rates(){let c=1,r=modes[s.mode]||0;for(const u of upgrades){const n=s.upgrades[u.id]||0;c+=n*u.click;r+=n*u.rate}return{click:c,rate:r}}
 function updateStreakOnTrainingStart(){const now=new Date(),today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");if(s.lastDay!==today){if(s.lastDay){const [y,m,d]=s.lastDay.split("-").map(Number),previous=new Date(y,m-1,d),current=new Date(now.getFullYear(),now.getMonth(),now.getDate()),gap=Math.round((current-previous)/86400000);s.streak=gap===1?(s.streak||1)+1:1}else s.streak=Math.max(1,s.streak||1);s.lastDay=today}}
-function save(){s.updatedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(s))}catch{}}
+function save(force=false){saveToCloud(force);}
 function render(){
  const x=rates();$("kp").textContent=fmt(s.kp+s.pool);$("rate").textContent=x.rate.toLocaleString();
  $("pool").textContent=fmt(s.pool)+" KP";$("bank").disabled=s.pool<1;$("tickets").textContent=s.tickets;$("ticket-rate").textContent=s.ticketRate+" ticket"+(s.ticketRate===1?"":"s")+" every 25 min active study";$("pity").textContent=s.pity;$("pull-count").textContent=fmt(s.pulls);$("count-ur").textContent=fmt(s.rarityCounts.UR);$("total-players").textContent=players.length;$("scout-ten").disabled=s.tickets<10;
@@ -182,8 +182,11 @@ function performPull(count){
 $("scout").addEventListener("click",()=>performPull(1));
 $("scout-ten").addEventListener("click",()=>performPull(10));$("rebirth").addEventListener("click",()=>{if(s.kp<1000000)return;s.ticketRate=2;s.kp=0;s.pool=0;s.upgrades={};s.mode=null;save();render();toast("Rebirth complete! You now earn 2 scout tickets every 25 min.")});
 $("reset").addEventListener("click",()=>{if(!confirm("Reset all Study Striker progress on this device?"))return;s=fresh();save();render();$("result").textContent="Your starter ticket is ready. Scout your first player!";toast("Game reset")});
-let last=Date.now();setInterval(()=>{const now=Date.now(),dt=Math.min((now-last)/1000,5);last=now;if(s.mode&&dt>0){const x=rates(),earned=x.rate*dt;s.pool+=earned;s.activeSeconds+=dt;const whole=Math.floor(s.activeSeconds/TICKET_SECONDS)-Math.floor((s.activeSeconds-dt)/TICKET_SECONDS);if(whole>0){const earnedTickets=whole*(s.ticketRate||1);s.tickets+=earnedTickets;toast("Study break reward: "+earnedTickets+" scout ticket"+(earnedTickets>1?"s":"")+" earned!")}}render();save()},250);
-render();})();
+let last=Date.now();setInterval(()=>{const now=Date.now(),dt=Math.min((now-last)/1000,5);last=now;if(s.mode&&dt>0){const x=rates(),earned=x.rate*dt;s.pool+=earned;s.activeSeconds+=dt;const whole=Math.floor(s.activeSeconds/TICKET_SECONDS)-Math.floor((s.activeSeconds-dt)/TICKET_SECONDS);if(whole>0){const earnedTickets=whole*(s.ticketRate||1);s.tickets+=earnedTickets;toast("Study break reward: "+earnedTickets+" scout ticket"+(earnedTickets>1?"":"s")+" earned!")}save()}render()},250);
+render();
+window.addEventListener("beforeunload", () => saveToCloud(true));
+loadFromCloud();
+})();
 </script>
 </body>
 </html>
