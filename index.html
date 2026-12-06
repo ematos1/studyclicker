@@ -99,6 +99,48 @@ players.forEach(p=>{p.flag=featuredFlags[p.name]||null;p.rarity=p.flag?"UR":"SR"
 const $=id=>document.getElementById(id), fmt=n=>Math.floor(n).toLocaleString(), fresh=()=>({kp:0,pool:0,tickets:1,pity:0,activeSeconds:0,mode:null,clicks:0,upgrades:{},owned:[],copies:{},pulls:0,rarityCounts:{UR:0},ticketRate:1,lastDay:"",streak:1,updatedAt:Date.now()});
 let s;
 try{s={...fresh(),...JSON.parse(localStorage.getItem(KEY)||"{}")};s.upgrades=s.upgrades||{};s.owned=s.owned||[];s.copies=s.copies||{};s.pulls=s.pulls||0;s.ticketRate=Math.max(1,Math.floor(s.ticketRate||1));delete s.balls;s.rarityCounts={R:0,SR:0,UR:0,...(s.rarityCounts||{})};s.rarityCounts.UR+=s.rarityCounts.SSR||0;delete s.rarityCounts.SSR;delete s.rarityCounts.R;delete s.rarityCounts.SR;s.owned=s.owned.filter(n=>featuredFlags[n]);s.copies=Object.fromEntries(Object.entries(s.copies).filter(([n])=>featuredFlags[n]))}catch{s=fresh()}
+      const FIREBASE_URL = "https://studyclicker-4cc99-default-rtdb.firebaseio.com/save.json";
+let lastCloudPush = 0;
+
+function sanitizeSave(raw) {
+  const data = { ...fresh(), ...(raw || {}) };
+  data.upgrades = data.upgrades || {};
+  data.owned = (data.owned || []).filter(n => featuredFlags[n]);
+  data.copies = Object.fromEntries(Object.entries(data.copies || {}).filter(([n]) => featuredFlags[n]));
+  data.pulls = data.pulls || 0;
+  data.ticketRate = Math.max(1, Math.floor(data.ticketRate || 1));
+  delete data.balls;
+  data.rarityCounts = { UR: (data.rarityCounts?.UR || 0) + (data.rarityCounts?.SSR || 0) };
+  return data;
+}
+
+function saveToCloud(force = false) {
+  const now = Date.now();
+  s.updatedAt = now;
+  localStorage.setItem(KEY, JSON.stringify(s));
+  if (!force && now - lastCloudPush < 5000) return;
+  lastCloudPush = now;
+  fetch(FIREBASE_URL, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(s)
+  }).catch(() => {});
+}
+
+async function loadFromCloud() {
+  try {
+    const res = await fetch(FIREBASE_URL);
+    const cloudData = await res.json();
+    if (cloudData && (cloudData.updatedAt || 0) > (s.updatedAt || 0)) {
+      s = sanitizeSave(cloudData);
+      localStorage.setItem(KEY, JSON.stringify(s));
+      if (typeof render === "function") render();
+    } else if (s.kp > 0 || s.pulls > 0 || s.activeSeconds > 0) {
+      saveToCloud(true);
+    }
+  } catch {}
+}
+
 function rates(){let c=1,r=modes[s.mode]||0;for(const u of upgrades){const n=s.upgrades[u.id]||0;c+=n*u.click;r+=n*u.rate}return{click:c,rate:r}}
 function updateStreakOnTrainingStart(){const now=new Date(),today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");if(s.lastDay!==today){if(s.lastDay){const [y,m,d]=s.lastDay.split("-").map(Number),previous=new Date(y,m-1,d),current=new Date(now.getFullYear(),now.getMonth(),now.getDate()),gap=Math.round((current-previous)/86400000);s.streak=gap===1?(s.streak||1)+1:1}else s.streak=Math.max(1,s.streak||1);s.lastDay=today}}
 function save(){s.updatedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(s))}catch{}}
